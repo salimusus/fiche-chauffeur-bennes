@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planning des courses</title>
+<style>
+:root{
+  --blue-50:#E6F1FB;--blue-800:#0C447C;
+  --green-50:#EAF3DE;--green-800:#27500A;
+  --purple-50:#EEEDFE;--purple-800:#3C3489;
+  --amber-50:#FAEEDA;--amber-800:#633806;
+  --red-50:#FCEBEB;--red-800:#791F1F;
+  --gray-50:#F1EFE8;--gray-200:#B4B2A9;--gray-800:#444441;
+  --pink-50:#FBEAF0;--pink-800:#72243E;
+  --teal-50:#E1F5EE;--teal-800:#085041;
+  --coral-50:#FAECE7;--coral-800:#712B13;
+  --border:#E0DDD5;--text:#1a1a18;--text-light:#6b6963;
+  --bg:#FAFAF8;--white:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:13px;padding:20px}
+h1{font-size:20px;font-weight:600;margin-bottom:2px}
+.subtitle{color:var(--text-light);font-size:13px;margin-bottom:14px}
+
+/* Month selector */
+.month-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.month-bar label{font-size:12px;font-weight:600;color:var(--text-light)}
+.month-bar select{padding:6px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--white);color:var(--text);cursor:pointer}
+.month-bar select:focus{outline:none;border-color:#378ADD}
+.btn-month-go{padding:6px 16px;border-radius:8px;border:1.5px solid #185FA5;background:var(--blue-50);color:#185FA5;font-size:12px;font-weight:600;cursor:pointer}
+.btn-month-go:hover{background:#c8dff5}
+.month-hist{font-size:11px;color:var(--text-light)}
+
+/* Toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+.btn-action{padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;font-size:12px;font-weight:600;color:var(--text-light);display:flex;align-items:center;gap:6px;transition:all .15s}
+.btn-action:hover{background:#f0f0ec}
+.btn-save{border-color:#27500A;color:#27500A;background:var(--green-50)}
+.btn-save:hover{background:#d5eac0}
+.btn-print{border-color:#185FA5;color:#185FA5;background:var(--blue-50)}
+.btn-print:hover{background:#c8dff5}
+.btn-load{border-color:#633806;color:#633806;background:var(--amber-50)}
+.btn-load:hover{background:#f0d9b0}
+.sep{width:1px;height:28px;background:var(--border)}
+
+/* Toast */
+#toast{position:fixed;bottom:24px;right:24px;background:#222;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999}
+#toast.show{opacity:1}
+
+/* Nav chauffeurs */
+.driver-nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+.driver-btn{padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;font-size:12px;font-weight:500;color:var(--text-light);transition:all .15s}
+.driver-btn.active,.driver-btn:hover{border-color:#378ADD;color:#185FA5;background:var(--blue-50)}
+
+/* Tableau */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--white);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+th{background:#F5F4F0;font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-light);padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+td{padding:8px 12px;border-bottom:.5px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#F9F8F5}
+
+/* Badges */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-abs{background:var(--red-50);color:var(--red-800)}
+.badge-dispo{background:var(--gray-50);color:var(--gray-800)}
+.badge-ferie{background:#FFF8E1;color:#795300}
+tr.row-abs td{background:#FFF5F5}
+tr.row-dispo td{background:#F9F8F5}
+tr.row-ferie td{background:#FFFBEE}
+
+/* Tours */
+.tours-wrap{display:flex;flex-direction:column;gap:4px;min-width:220px}
+.tour-header{display:grid;grid-template-columns:22px 1fr 1fr;gap:5px;margin-bottom:2px}
+.tour-label{font-size:10px;color:var(--text-light);text-align:center}
+.tour-row{display:grid;grid-template-columns:22px 1fr 1fr;align-items:center;gap:5px}
+.inp{padding:4px 5px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:center;background:var(--bg);color:var(--text);transition:border .15s;width:100%}
+.inp:focus{outline:none;border-color:#378ADD}
+.inp-note{padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg);color:var(--text);width:100%;min-width:150px}
+.inp-note:focus{outline:none;border-color:#378ADD}
+.add-tour-btn{margin-top:4px;padding:3px 10px;border:1px dashed var(--border);border-radius:6px;background:none;cursor:pointer;font-size:11px;color:var(--text-light);width:100%;transition:all .15s}
+.add-tour-btn:hover{border-color:#378ADD;color:#185FA5;background:var(--blue-50)}
+.del-tour-btn{padding:0 4px;border:none;background:none;cursor:pointer;color:var(--gray-200);font-size:13px;line-height:1;border-radius:4px;transition:color .15s}
+.del-tour-btn:hover{color:var(--red-800)}
+.tour-total{font-size:11px;color:var(--text-light);margin-top:3px;text-align:right;padding-right:2px}
+
+/* Stats */
+.totaux{margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px}
+.print-summary{display:none}
+.sel-price{padding:5px 6px;border:1.5px solid var(--border);border-radius:7px;font-size:12px;background:var(--white);cursor:pointer;width:100%;max-width:175px}
+.prix-wrap{display:flex;flex-direction:column;gap:3px}
+.pu-line{display:flex;align-items:center;gap:4px}
+.pu-unit{font-size:11px;color:var(--text-light);white-space:nowrap}
+.prix-val{font-weight:700;font-size:14px;color:#1b5e20}
+.sel-prime{margin-top:2px;padding:5px 8px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;font-weight:600;background:var(--white);cursor:pointer;width:100%}
+.prime-card-ok{border-color:#2e7d32!important;background:#eaf6ec!important}
+.prime-card-ok .sel-prime{border-color:#2e7d32;color:#1b5e20}
+.prime-card-non{border-color:#b3261e!important;background:#fdeaea!important}
+.prime-card-non .sel-prime{border-color:#b3261e;color:#8c1d18}
+.stat-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:10px 16px;min-width:120px}
+.stat-label{font-size:11px;color:var(--text-light);margin-bottom:3px}
+.stat-val{font-size:22px;font-weight:600;color:var(--text)}
+tr.total-row td{background:#F5F4F0;font-weight:600;border-top:2px solid var(--border)}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--white);border-radius:14px;padding:24px;width:500px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.modal h2{font-size:16px;font-weight:600;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--text-light);margin-bottom:14px}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.drop-zone{border:2px dashed var(--border);border-radius:10px;padding:28px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text-light);font-size:13px}
+.drop-zone:hover,.drop-zone.over{border-color:#378ADD;background:var(--blue-50);color:#185FA5}
+.drop-zone img{max-width:100%;max-height:140px;margin-top:10px;border-radius:6px;display:none}
+.analysis-result{margin-top:12px;font-size:12px;border-radius:8px;padding:10px 14px;display:none;line-height:1.6}
+.analysis-ok{background:var(--green-50);color:var(--green-800)}
+.analysis-err{background:var(--red-50);color:var(--red-800)}
+.new-items-box{margin-top:10px;background:#FFFBEE;border:1px solid #f0d060;border-radius:8px;padding:10px 14px;font-size:12px;color:#633806}
+.new-items-box strong{display:block;margin-bottom:4px}
+.btn-modal{padding:8px 18px;border-radius:8px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;font-size:13px;font-weight:500}
+.btn-modal-ok{border-color:#185FA5;color:#185FA5;background:var(--blue-50)}
+.btn-modal-ok:hover{background:#c8dff5}
+.spinner{display:none;margin:10px auto 0;width:26px;height:26px;border:3px solid var(--border);border-top-color:#378ADD;border-radius:50%;animation:spin .7s linear infinite}
+.del-row-btn{border:none;background:none;color:#c4c0b8;cursor:pointer;font-size:12px;padding:2px 5px;border-radius:5px;vertical-align:middle;margin-left:4px}
+.del-row-btn:hover{background:#fdeaea;color:#b3261e}
+.del-driver-btn{border:1px solid var(--border);background:var(--white);color:#b3261e;cursor:pointer;font-size:12px;padding:5px 10px;border-radius:7px;margin-left:auto}
+.del-driver-btn:hover{background:#fdeaea;border-color:#b3261e}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Confirm modal */
+.confirm-modal{background:var(--white);border-radius:14px;padding:24px;width:420px;max-width:95vw}
+.confirm-modal h2{font-size:16px;font-weight:600;margin-bottom:10px}
+.confirm-modal p{font-size:13px;color:var(--text-light);line-height:1.6;margin-bottom:6px}
+
+@media print{
+  .toolbar,.driver-nav,.modal-overlay,.add-tour-btn,.del-tour-btn,.month-bar,.del-row-btn,.del-driver-btn{display:none!important}
+  .section{display:block!important}
+  .section.no-print{display:none!important}
+  .page-break{page-break-before:always}
+  .totaux{display:none!important}
+  .print-summary{display:block!important;font-size:12.5px;margin:4px 0 12px;padding:7px 12px;border:1.5px solid #888;border-radius:7px;background:#fff}
+  body{padding:10px}
+  table{box-shadow:none;border:1px solid #ccc}
+}
+</style>
+</head>
+<body>
+
+<h1 id="pageTitle">Planning des courses</h1>
+<p class="subtitle" id="pageSubtitle">Suivi par chauffeur · client · date &nbsp;|&nbsp; Tours &amp; Tonnage par tour</p>
+
+<!-- Sélecteur mois/année -->
+<div class="month-bar">
+  <label>Mois :</label>
+  <select id="selMois">
+    <option value="01">Janvier</option><option value="02">Février</option>
+    <option value="03">Mars</option><option value="04">Avril</option>
+    <option value="05" selected>Mai</option><option value="06">Juin</option>
+    <option value="07">Juillet</option><option value="08">Août</option>
+    <option value="09">Septembre</option><option value="10">Octobre</option>
+    <option value="11">Novembre</option><option value="12">Décembre</option>
+  </select>
+  <select id="selAnnee"></select>
+  <button class="btn-month-go" onclick="switchMonth()">Charger ce mois</button>
+  <span class="month-hist" id="histLabel"></span>
+</div>
+
+<div class="toolbar">
+  <button class="btn-action btn-load" onclick="openModal()">📷 Charger photos</button>
+  <button class="btn-action" onclick="reactualiser()" title="Vider le mois affiché puis recharger une photo propre">🔄 Réactualiser</button>
+  <div class="sep"></div>
+  <button class="btn-action btn-save" onclick="saveData()">💾 Sauvegarder</button>
+  <button class="btn-action btn-print" onclick="openPrintChoice()">🖨️ Imprimer fiches</button>
+  <button class="btn-action" onclick="changeApiKey()" title="Modifier la clé API Anthropic">🔑 Clé API</button>
+</div>
+
+<div class="driver-nav" id="nav"></div>
+<div id="sections"></div>
+<div id="toast"></div>
+
+<!-- Modal photo -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Charger une photo du planning</h2>
+    <p>Glissez ou sélectionnez une photo du tableau blanc. Les nouveaux chauffeurs et clients seront ajoutés automatiquement.</p>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <div id="dropText">📷 Cliquer ou glisser une photo ici</div>
+      <img id="previewImg">
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+    <div class="spinner" id="spinner"></div>
+    <div class="analysis-result" id="analysisResult"></div>
+    <div class="new-items-box" id="newItemsBox" style="display:none"></div>
+    <div class="modal-footer">
+      <button class="btn-modal" onclick="closeModal()">Annuler</button>
+      <button class="btn-modal btn-modal-ok" id="btnApply" onclick="applyAnalysis()" disabled>Appliquer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal confirmation changement de mois -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="confirm-modal">
+    <h2>Changer de mois</h2>
+    <p id="confirmText"></p>
+    <p style="margin-top:8px;font-size:12px;color:var(--text-light)">Les données actuelles seront sauvegardées automatiquement avant de basculer.</p>
+    <div class="modal-footer">
+      <button class="btn-modal" onclick="cancelSwitch()">Annuler</button>
+      <button class="btn-modal btn-modal-ok" onclick="confirmSwitch()">Sauvegarder et changer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// PALETTE DYNAMIQUE — couleurs pour clients auto-détectés
+// ══════════════════════════════════════════════════════════
+const CLIENT_PALETTES = [
+  {bg:'#E6F1FB',fg:'#0C447C'}, // blue
+  {bg:'#EAF3DE',fg:'#27500A'}, // green
+  {bg:'#EEEDFE',fg:'#3C3489'}, // purple
+  {bg:'#FAEEDA',fg:'#633806'}, // amber
+  {bg:'#FBEAF0',fg:'#72243E'}, // pink
+  {bg:'#E1F5EE',fg:'#085041'}, // teal
+  {bg:'#FAECE7',fg:'#712B13'}, // coral
+  {bg:'#F1EFE8',fg:'#444441'}, // gray
+];
+const DRIVER_PALETTES = [
+  ['#E6F1FB','#0C447C'],['#EEEDFE','#3C3489'],['#EAF3DE','#27500A'],
+  ['#FAEEDA','#633806'],['#F1EFE8','#444441'],['#E1F5EE','#085041'],
+  ['#FAECE7','#712B13'],['#FBEAF0','#72243E'],['#FCF3E4','#7A4E00'],
+];
+
+// ══════════════════════════════════════════════════════════
+// ÉTAT GLOBAL
+// ══════════════════════════════════════════════════════════
+let currentMonth = '05';
+let currentYear  = '2026';
+let pendingSwitch = null;
+let pendingAnalysis = null;
+
+// Clients connus (dynamique)
+let clients = {
+  GSM:         {label:'GSM',         bg:'#E6F1FB',fg:'#0C447C'},
+  HESUS:       {label:'HESUS',       bg:'#EAF3DE',fg:'#27500A'},
+  CBM:         {label:'CBM',         bg:'#EEEDFE',fg:'#3C3489'},
+  RFM:         {label:'RFM',         bg:'#FAEEDA',fg:'#633806'},
+  ECT:         {label:'ECT',         bg:'#FBEAF0',fg:'#72243E'},
+  'ECT VAUJOURS':{label:'ECT Vaujours',bg:'#E1F5EE',fg:'#085041'},
+};
+
+// Chauffeurs connus + palettes avatar
+let driverPalettes = {
+  Christophe:['#E6F1FB','#0C447C'], Pierre:['#EEEDFE','#3C3489'],
+  Philippe:['#EAF3DE','#27500A'],   'Frédéric':['#FAEEDA','#633806'],
+  Nathan:['#F1EFE8','#444441'],     Malik:['#E1F5EE','#085041'],
+  Ahmed:['#FAECE7','#712B13'],
+};
+
+// planning[driver] = [{d:'DD/MM', c:'CLIENT'|'ABS'|'DISPO'|'FERIE'|null}]
+let planning = {};
+// toursData[driver][date] = [{t:tonnage}]
+let toursData = {};
+// notesData[driver][date] = string
+let notesData = {};
+// primesData[driver] = 'OK' | 'NON'  (prime propreté camion, par mois)
+let primesData = {};
+// pricingData[driver][date] = {des:'', dest:'', pu:'', prix:''}
+let pricingData = {};
+
+// ══ GRILLES TARIFAIRES ══
+// GSM : prix au tonne (€/t) selon désignation produit (source : relevés BL GSM)
+const GSM_PRODUITS = {
+  '4/20 MIXTE TRI ACHERES': 5.83,
+  '0/4 MIXTE SCL ACHERES' : 5.83,
+  '4/20 RECYCLE ACHERES'  : 5.83,
+  '0/31.5 RECYCLE ACHERES': 5.83,
+  '4/20 MIXTE ACHERES'    : 4.22,
+  '4/10 MIXTE ACHERES'    : 6.51,
+  '0/4 RECY ACHERES'      : 5.62,
+  '0/20 ALLUVIONNAIRE'    : 7.14,
+};
+// CBM (Carrières du Boulonnais) : prix au tonne (€/t) selon destination
+const CBM_DESTINATIONS = {
+  'BSM AUBERVILLIERS L15 EST NORD'   : 4.60,
+  'BSM CHAMPIGNY SUR MARNE L15 EST SUD': 4.60,
+  'BSM FONTENAY SOUS BOIS L15 EST SUD' : 4.60,
+  'BSM LE BOURGET'                   : 3.72,
+  'BSM LE THILLAY'                   : 3.72,
+  'BSM MANHATTAN'                    : 4.47,
+  'CB MITRY'                         : 4.40,
+  'EIFFAGE CENTRALE ROSNY L15 EST SUD' : 4.48,
+};
+// ECT / ECT Vaujours : forfait journalier € HT
+const ECT_FORFAIT = 670.00;
+
+// ══════════════════════════════════════════════════════════
+// UTILITAIRES MOIS
+// ══════════════════════════════════════════════════════════
+const MONTH_NAMES = ['','Janvier','Février','Mars','Avril','Mai','Juin',
+  'Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+
+function monthKey(m,y){ return y+'-'+m; }
+function currentKey(){ return monthKey(currentMonth, currentYear); }
+
+function getWorkingDays(month, year){
+  const m=parseInt(month), y=parseInt(year);
+  const days=[];
+  const dim = new Date(y, m, 0).getDate();
+  for(let d=1;d<=dim;d++){
+    const dt=new Date(y,m-1,d);
+    const dow=dt.getDay();
+    if(dow===0||dow===6) continue;
+    const dd=String(d).padStart(2,'0');
+    const mm=String(m).padStart(2,'0');
+    days.push(dd+'/'+mm);
+  }
+  return days;
+}
+
+// Jours fériés France (simplifiés, fixes + Ascension approx)
+function getFeries(month, year){
+  const m=parseInt(month), y=parseInt(year);
+  const fixed=[
+    '01/01','01/05','08/05','14/07','15/08','01/11','11/11','25/12'
+  ].filter(d=>d.endsWith('/'+String(m).padStart(2,'0')));
+  // Pâques approx (algorithme de Meeus)
+  const a=y%19,b=Math.floor(y/100),c=y%100;
+  const d2=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25);
+  const g=Math.floor((b-f+1)/3),h=(19*a+b-d2-g+15)%30;
+  const i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7;
+  const m2=Math.floor((a+11*h+22*l)/451);
+  const month2=Math.floor((h+l-7*m2+114)/31);
+  const day2=((h+l-7*m2+114)%31)+1;
+  const easter=new Date(y,month2-1,day2);
+  const extra=[];
+  // Lundi de Pâques
+  const lundi=new Date(easter); lundi.setDate(lundi.getDate()+1);
+  if(lundi.getMonth()+1===m) extra.push(String(lundi.getDate()).padStart(2,'0')+'/'+String(m).padStart(2,'0'));
+  // Ascension (j+39)
+  const asc=new Date(easter); asc.setDate(asc.getDate()+39);
+  if(asc.getMonth()+1===m) extra.push(String(asc.getDate()).padStart(2,'0')+'/'+String(m).padStart(2,'0'));
+  // Pentecôte lundi (j+50)
+  const pent=new Date(easter); pent.setDate(pent.getDate()+50);
+  if(pent.getMonth()+1===m) extra.push(String(pent.getDate()).padStart(2,'0')+'/'+String(m).padStart(2,'0'));
+  return [...fixed,...extra];
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT PLANNING VIDE pour un mois
+// ══════════════════════════════════════════════════════════
+function buildEmptyPlanning(month, year){
+  const wd=getWorkingDays(month,year);
+  const feries=getFeries(month,year);
+  const pl={};
+  Object.keys(driverPalettes).forEach(d=>{
+    pl[d]=wd.map(date=>({
+      d:date,
+      c: feries.includes(date)?'FERIE':null
+    }));
+  });
+  return pl;
+}
+
+// Planning initial Mai 2026
+function getInitialPlanning(){
+  return {
+    Christophe:[
+      {d:'04/05',c:'GSM'},{d:'05/05',c:'GSM'},{d:'06/05',c:'GSM'},{d:'07/05',c:'GSM'},
+      {d:'11/05',c:'GSM'},{d:'12/05',c:'GSM'},{d:'13/05',c:'GSM'},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'GSM'},{d:'19/05',c:'GSM'},{d:'20/05',c:'GSM'},{d:'21/05',c:'GSM'},{d:'22/05',c:'GSM'},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:'GSM'},{d:'27/05',c:'GSM'},{d:'28/05',c:'GSM'},{d:'29/05',c:'GSM'},
+    ],
+    Pierre:[
+      {d:'04/05',c:null},{d:'05/05',c:null},{d:'06/05',c:null},{d:'07/05',c:'GSM'},
+      {d:'11/05',c:null},{d:'12/05',c:null},{d:'13/05',c:null},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'GSM'},{d:'19/05',c:'GSM'},{d:'20/05',c:'ABS'},{d:'21/05',c:'GSM'},{d:'22/05',c:'GSM'},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:'GSM'},{d:'27/05',c:'GSM'},{d:'28/05',c:'GSM'},{d:'29/05',c:'GSM'},
+    ],
+    Philippe:[
+      {d:'04/05',c:null},{d:'05/05',c:null},{d:'06/05',c:'HESUS'},{d:'07/05',c:'CBM'},
+      {d:'11/05',c:'GSM'},{d:'12/05',c:'GSM'},{d:'13/05',c:'CBM'},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'HESUS'},{d:'19/05',c:'CBM'},{d:'20/05',c:'GSM'},{d:'21/05',c:'HESUS'},{d:'22/05',c:'CBM'},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:'DISPO'},{d:'27/05',c:'HESUS'},{d:'28/05',c:'HESUS'},{d:'29/05',c:'HESUS'},
+    ],
+    'Frédéric':[
+      {d:'04/05',c:'GSM'},{d:'05/05',c:'GSM'},{d:'06/05',c:'CBM'},{d:'07/05',c:'CBM'},
+      {d:'11/05',c:'GSM'},{d:'12/05',c:null},{d:'13/05',c:'GSM'},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'HESUS'},{d:'19/05',c:'HESUS'},{d:'20/05',c:'HESUS'},{d:'21/05',c:'HESUS'},{d:'22/05',c:'HESUS'},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:'HESUS'},{d:'27/05',c:'HESUS'},{d:'28/05',c:'HESUS'},{d:'29/05',c:'HESUS'},
+    ],
+    Nathan:[
+      {d:'04/05',c:null},{d:'05/05',c:null},{d:'06/05',c:'HESUS'},{d:'07/05',c:'HESUS'},
+      {d:'11/05',c:'RFM'},{d:'12/05',c:null},{d:'13/05',c:null},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'DISPO'},{d:'19/05',c:null},{d:'20/05',c:null},{d:'21/05',c:null},{d:'22/05',c:null},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:null},{d:'27/05',c:null},{d:'28/05',c:null},{d:'29/05',c:null},
+    ],
+    Malik:[
+      {d:'04/05',c:null},{d:'05/05',c:null},{d:'06/05',c:null},{d:'07/05',c:null},
+      {d:'11/05',c:null},{d:'12/05',c:'HESUS'},{d:'13/05',c:'HESUS'},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:'HESUS'},{d:'19/05',c:'HESUS'},{d:'20/05',c:'ABS'},{d:'21/05',c:'HESUS'},{d:'22/05',c:'HESUS'},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:'HESUS'},{d:'27/05',c:'ABS'},{d:'28/05',c:'ECT VAUJOURS'},{d:'29/05',c:'ECT VAUJOURS'},
+    ],
+    Ahmed:[
+      {d:'04/05',c:null},{d:'05/05',c:null},{d:'06/05',c:null},{d:'07/05',c:null},
+      {d:'11/05',c:null},{d:'12/05',c:'CBM'},{d:'13/05',c:'CBM'},{d:'14/05',c:'FERIE'},{d:'15/05',c:null},
+      {d:'18/05',c:null},{d:'19/05',c:null},{d:'20/05',c:null},{d:'21/05',c:null},{d:'22/05',c:null},
+      {d:'25/05',c:'FERIE'},{d:'26/05',c:null},{d:'27/05',c:null},{d:'28/05',c:null},{d:'29/05',c:null},
+    ],
+  };
+}
+
+// ══════════════════════════════════════════════════════════
+// BADGE DYNAMIQUE
+// ══════════════════════════════════════════════════════════
+function clientBadge(clientKey){
+  const cl=clients[clientKey];
+  if(!cl) return `<span class="badge" style="background:#f0f0ec;color:#444">${clientKey}</span>`;
+  return `<span class="badge" style="background:${cl.bg};color:${cl.fg}">${cl.label}</span>`;
+}
+function ensureClient(key){
+  if(clients[key]) return;
+  const idx=Object.keys(clients).length % CLIENT_PALETTES.length;
+  const p=CLIENT_PALETTES[idx];
+  clients[key]={label:key,bg:p.bg,fg:p.fg};
+}
+function ensureDriver(name){
+  if(driverPalettes[name]) return false;
+  const idx=Object.keys(driverPalettes).length % DRIVER_PALETTES.length;
+  driverPalettes[name]=DRIVER_PALETTES[idx];
+  // ajouter dans planning
+  const wd=getWorkingDays(currentMonth,currentYear);
+  const feries=getFeries(currentMonth,currentYear);
+  planning[name]=wd.map(d=>({d,c:feries.includes(d)?'FERIE':null}));
+  if(!toursData[name]) toursData[name]={};
+  if(!notesData[name]) notesData[name]={};
+  return true;
+}
+
+// ══════════════════════════════════════════════════════════
+// SAUVEGARDE / CHARGEMENT localStorage
+// ══════════════════════════════════════════════════════════
+function storageKey(type){ return `planning_${type}_${currentKey()}`; }
+
+function saveData(silent){
+  try{
+    localStorage.setItem(storageKey('planning'), JSON.stringify(planning));
+    localStorage.setItem(storageKey('tours'), JSON.stringify(toursData));
+    localStorage.setItem(storageKey('notes'), JSON.stringify(notesData));
+    localStorage.setItem(storageKey('primes'), JSON.stringify(primesData));
+    localStorage.setItem(storageKey('pricing'), JSON.stringify(pricingData));
+    localStorage.setItem('planning_clients', JSON.stringify(clients));
+    localStorage.setItem('planning_driverpalettes', JSON.stringify(driverPalettes));
+    if(!silent) showToast('💾 Données sauvegardées — '+MONTH_NAMES[parseInt(currentMonth)]+' '+currentYear);
+  }catch(e){ if(!silent) showToast('❌ Erreur : '+e.message); }
+}
+
+function loadMonthData(month, year){
+  const mk=monthKey(month,year);
+  const tp=localStorage.getItem(`planning_${tp2}_${mk}`.replace('tp2','planning'));
+  const tt=localStorage.getItem(`planning_tours_${mk}`);
+  const tn=localStorage.getItem(`planning_notes_${mk}`);
+  const tc=localStorage.getItem('planning_clients');
+  const td=localStorage.getItem('planning_driverpalettes');
+  if(tc) try{ clients=JSON.parse(tc); }catch(e){}
+  if(td) try{ driverPalettes=JSON.parse(td); }catch(e){}
+  if(tp) try{ planning=JSON.parse(tp); return true; }catch(e){}
+  return false;
+}
+
+function loadMonthDataFull(month, year){
+  const mk=monthKey(month,year);
+  let loaded=false;
+  const tp=localStorage.getItem('planning_planning_'+mk);
+  const tt=localStorage.getItem('planning_tours_'+mk);
+  const tn=localStorage.getItem('planning_notes_'+mk);
+  const tc=localStorage.getItem('planning_clients');
+  const td=localStorage.getItem('planning_driverpalettes');
+  if(tc) try{ clients=JSON.parse(tc); }catch(e){}
+  if(td) try{ driverPalettes=JSON.parse(td); }catch(e){}
+  if(tp){ try{ planning=JSON.parse(tp); loaded=true; }catch(e){} }
+  if(tt){ try{ toursData=JSON.parse(tt); }catch(e){} }
+  if(tn){ try{ notesData=JSON.parse(tn); }catch(e){} }
+  const tpr=localStorage.getItem('planning_primes_'+mk);
+  if(tpr){ try{ primesData=JSON.parse(tpr); }catch(e){} }
+  const tpx=localStorage.getItem('planning_pricing_'+mk);
+  if(tpx){ try{ pricingData=JSON.parse(tpx); }catch(e){} }
+  return loaded;
+}
+
+// ══════════════════════════════════════════════════════════
+// CHANGEMENT DE MOIS
+// ══════════════════════════════════════════════════════════
+let targetMonth=null, targetYear=null;
+function switchMonth(){
+  targetMonth=document.getElementById('selMois').value;
+  targetYear=document.getElementById('selAnnee').value;
+  if(targetMonth===currentMonth && targetYear===currentYear){ showToast('Ce mois est déjà affiché'); return; }
+  const mn=MONTH_NAMES[parseInt(currentMonth)];
+  const tn2=MONTH_NAMES[parseInt(targetMonth)];
+  document.getElementById('confirmText').textContent=
+    `Vous allez passer de ${mn} ${currentYear} à ${tn2} ${targetYear}.`;
+  document.getElementById('confirmModal').classList.add('open');
+}
+function cancelSwitch(){
+  document.getElementById('confirmModal').classList.remove('open');
+  document.getElementById('selMois').value=currentMonth;
+  document.getElementById('selAnnee').value=currentYear;
+}
+function confirmSwitch(){
+  document.getElementById('confirmModal').classList.remove('open');
+  saveData(true);
+  currentMonth=targetMonth; currentYear=targetYear;
+  toursData={}; notesData={}; primesData={}; pricingData={};
+  const loaded=loadMonthDataFull(currentMonth,currentYear);
+  if(!loaded) planning=buildEmptyPlanning(currentMonth,currentYear);
+  initToursNotes();
+  renderAll();
+  updatePageTitle();
+  showToast('📅 Basculé sur '+MONTH_NAMES[parseInt(currentMonth)]+' '+currentYear+(loaded?' (données chargées)':' (mois vide)'));
+}
+
+function updatePageTitle(){
+  const mn=MONTH_NAMES[parseInt(currentMonth)];
+  document.getElementById('pageTitle').textContent='Planning des courses — '+mn+' '+currentYear;
+  document.title='Planning '+mn+' '+currentYear;
+  // historique mois sauvegardés
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith('planning_planning_'));
+  if(keys.length>1){
+    document.getElementById('histLabel').textContent=
+      keys.length+' mois sauvegardés';
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT TOURS/NOTES
+// ══════════════════════════════════════════════════════════
+function initToursNotes(){
+  Object.keys(planning).forEach(d=>{
+    if(!toursData[d]) toursData[d]={};
+    if(!notesData[d]) notesData[d]={};
+    (planning[d]||[]).forEach(r=>{
+      if(r.c && !['ABS','DISPO','FERIE'].includes(r.c)){
+        if(!toursData[d][r.d]) toursData[d][r.d]=[{t:''}];
+      }
+    });
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════════
+function initials(n){ return n.slice(0,2).toUpperCase(); }
+
+function renderAll(){
+  document.getElementById('nav').innerHTML='';
+  document.getElementById('sections').innerHTML='';
+  const drivers=Object.keys(planning);
+
+  const nav=document.getElementById('nav');
+  const btnAll=document.createElement('button');
+  btnAll.className='driver-btn';
+  btnAll.textContent='Tous';
+  btnAll.onclick=()=>{
+    document.querySelectorAll('.driver-btn').forEach(b=>b.classList.remove('active'));
+    btnAll.classList.add('active');
+    document.querySelectorAll('.section').forEach(s=>s.style.display='block');
+  };
+  nav.appendChild(btnAll);
+
+  drivers.forEach((d,i)=>{
+    const btn=document.createElement('button');
+    btn.className='driver-btn'+(i===0?' active':'');
+    btn.id='navbtn-'+d;
+    btn.textContent=d;
+    btn.onclick=()=>{
+      document.querySelectorAll('.driver-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+      document.getElementById('section-'+d).style.display='block';
+    };
+    nav.appendChild(btn);
+    buildSection(d);
+    document.getElementById('section-'+d).style.display=i===0?'block':'none';
+  });
+}
+
+function buildSection(driver){
+  const rows=planning[driver]||[];
+  let trav=0,abs=0,dispo=0,feries=0;
+  rows.forEach(r=>{
+    if(!r.c) return;
+    if(r.c==='ABS') abs++;
+    else if(r.c==='DISPO') dispo++;
+    else if(r.c==='FERIE') feries++;
+    else trav++;
+  });
+  const wd=getWorkingDays(currentMonth,currentYear).length;
+  const [bg,fg]=driverPalettes[driver]||['#eee','#333'];
+
+  const sec=document.createElement('div');
+  sec.className='section';
+  sec.id='section-'+driver;
+  sec.style.marginBottom='32px';
+  sec.innerHTML=`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div style="width:42px;height:42px;border-radius:50%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;flex-shrink:0">${initials(driver)}</div>
+      <div>
+        <div style="font-size:17px;font-weight:600">${driver}</div>
+        <div style="font-size:12px;color:var(--text-light)">${MONTH_NAMES[parseInt(currentMonth)]} ${currentYear}</div>
+      </div>
+      <button class="del-driver-btn" onclick="delDriver('${driver}')">🗑 Supprimer ce chauffeur</button>
+    </div>
+    <div class="totaux">
+      <div class="stat-card"><div class="stat-label">Jours travaillés</div><div class="stat-val" style="color:#185FA5">${trav}</div></div>
+      <div class="stat-card"><div class="stat-label">Absences</div><div class="stat-val" style="color:var(--red-800)">${abs}</div></div>
+      <div class="stat-card"><div class="stat-label">Disponible</div><div class="stat-val">${dispo}</div></div>
+      <div class="stat-card"><div class="stat-label">Jours fériés</div><div class="stat-val" style="color:#795300">${feries}</div></div>
+      <div class="stat-card"><div class="stat-label">Ouvrables (mois)</div><div class="stat-val" style="color:var(--green-800)">${wd}</div></div>
+      <div class="stat-card prime-card-${(primesData[driver]||'').toLowerCase()}">
+        <div class="stat-label">🧽 Prime propreté camion</div>
+        <select class="sel-prime" onchange="updatePrime('${driver}',this.value)">
+          <option value="" ${!primesData[driver]?'selected':''}>— À évaluer —</option>
+          <option value="OK" ${primesData[driver]==='OK'?'selected':''}>✅ Prime</option>
+          <option value="NON" ${primesData[driver]==='NON'?'selected':''}>❌ Pas de prime</option>
+        </select>
+      </div>
+    </div>
+    <div class="print-summary">
+      <strong>Jours travaillés : ${trav}</strong> &nbsp;·&nbsp; Disponible : ${dispo} &nbsp;·&nbsp; Absences : ${abs} &nbsp;·&nbsp; Jours fériés : ${feries} &nbsp;·&nbsp; Jours ouvrables du mois : ${wd}
+      <br><strong>🧽 Prime propreté camion : ${primesData[driver]==='OK'?'✅ PRIME':(primesData[driver]==='NON'?'❌ PAS DE PRIME':'— Non évaluée —')}</strong>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:72px">Date</th>
+          <th style="width:130px">Client</th>
+          <th style="min-width:230px">Tours &amp; Tonnage</th>
+          <th style="min-width:170px">Désignation produit</th>
+          <th style="min-width:170px">Destination</th>
+          <th style="min-width:130px">Prix € HT</th>
+          <th style="min-width:140px">Notes</th>
+        </tr></thead>
+        <tbody id="tbody-${driver}"></tbody>
+      </table>
+    </div>`;
+  document.getElementById('sections').appendChild(sec);
+  renderRows(driver);
+}
+
+function renderRows(driver){
+  const tbody=document.getElementById('tbody-'+driver);
+  if(!tbody) return;
+  tbody.innerHTML='';
+  let totTonnage=0, totTours=0, totPrix=0;
+  const rows=planning[driver]||[];
+
+  rows.forEach(r=>{
+    const c=r.c;
+    const isWork=c && !['ABS','DISPO','FERIE'].includes(c);
+    let badge='<span style="color:#ccc">—</span>', rowCls='';
+    if(!c) badge='<span style="color:#ccc">—</span>';
+    else if(c==='ABS'){badge=`<span class="badge badge-abs">Absent</span>`;rowCls='row-abs';}
+    else if(c==='DISPO'){badge=`<span class="badge badge-dispo">Disponible</span>`;rowCls='row-dispo';}
+    else if(c==='FERIE'){badge=`<span class="badge badge-ferie">Férié</span>`;rowCls='row-ferie';}
+    else{ ensureClient(c); badge=clientBadge(c); }
+
+    let toursCellHtml='<span style="color:#ccc">—</span>';
+    if(isWork){
+      const tours=toursData[driver]?.[r.d]||[{t:''}];
+      let th=`<div class="tour-header"><span></span><span class="tour-label">Tour</span><span class="tour-label">Tonnage (t)</span></div>`;
+      tours.forEach((tour,i)=>{
+        const tt=parseFloat(tour.t)||0;
+        totTonnage+=tt; totTours++;
+        th+=`<div class="tour-row">
+          <button class="del-tour-btn" onclick="delTour('${driver}','${r.d}',${i})">✕</button>
+          <input class="inp" readonly value="Tour ${i+1}" style="background:#f5f4f0;color:var(--text-light)">
+          <input class="inp" type="number" min="0" step="0.1" placeholder="0.0" value="${tour.t||''}"
+            onchange="updateTour('${driver}','${r.d}',${i},this.value)">
+        </div>`;
+      });
+      const dayT=tours.reduce((s,t)=>s+(parseFloat(t.t)||0),0);
+      th+=`<button class="add-tour-btn" onclick="addTour('${driver}','${r.d}')">+ Ajouter un tour</button>`;
+      if(tours.length>1) th+=`<div class="tour-total">Total : <strong>${dayT.toFixed(1)} t</strong> en ${tours.length} tours</div>`;
+      toursCellHtml=`<div class="tours-wrap">${th}</div>`;
+    }
+
+    const noteVal=(notesData[driver]?.[r.d])||'';
+    const noteCellHtml=isWork
+      ? `<input class="inp-note" type="text" placeholder="Note libre..." value="${noteVal.replace(/"/g,'&quot;')}" onchange="updateNote('${driver}','${r.d}',this.value)">`
+      : '<span style="color:#ccc">—</span>';
+
+    // ── Désignation / Destination / Prix ──
+    let desCell='<span style="color:#ccc">—</span>', destCell='<span style="color:#ccc">—</span>', prixCell='<span style="color:#ccc">—</span>';
+    if(isWork){
+      const p=getPricing(driver,r.d);
+      const did=priceId(driver,r.d);
+      // Désignation : liste GSM si client GSM, sinon texte libre
+      if(c==='GSM'){
+        let opts='<option value="">— produit —</option>';
+        Object.keys(GSM_PRODUITS).forEach(k=>{
+          opts+=`<option value="${k}" ${p.des===k?'selected':''}>${k} (${GSM_PRODUITS[k].toFixed(2)} €/t)</option>`;
+        });
+        opts+=`<option value="AUTRE" ${p.des==='AUTRE'?'selected':''}>Autre (PU libre)</option>`;
+        desCell=`<select class="sel-price" onchange="updatePricing('${driver}','${r.d}','des',this.value)">${opts}</select>`;
+      }else{
+        desCell=`<input class="inp-note" type="text" placeholder="Produit..." value="${(p.des||'').replace(/"/g,'&quot;')}" onchange="updatePricing('${driver}','${r.d}','des',this.value)">`;
+      }
+      // Destination : liste CBM si client CBM, sinon texte libre
+      if(c==='CBM'){
+        let opts='<option value="">— destination —</option>';
+        Object.keys(CBM_DESTINATIONS).forEach(k=>{
+          opts+=`<option value="${k}" ${p.dest===k?'selected':''}>${k} (${CBM_DESTINATIONS[k].toFixed(2)} €/t)</option>`;
+        });
+        opts+=`<option value="AUTRE" ${p.dest==='AUTRE'?'selected':''}>Autre (PU libre)</option>`;
+        destCell=`<select class="sel-price" onchange="updatePricing('${driver}','${r.d}','dest',this.value)">${opts}</select>`;
+      }else{
+        destCell=`<input class="inp-note" type="text" placeholder="Destination..." value="${(p.dest||'').replace(/"/g,'&quot;')}" onchange="updatePricing('${driver}','${r.d}','dest',this.value)">`;
+      }
+      // Prix : PU + montant calculé
+      const prix=computePrix(driver,r.d,c);
+      totPrix+=prix;
+      const puLabel = c==='HESUS' ? '€/tour' : (c==='ECT'||c==='ECT VAUJOURS') ? '€/jour' : '€/t';
+      const manual = !(c==='GSM'||c==='CBM'||c==='HESUS'||c==='ECT'||c==='ECT VAUJOURS');
+      if(manual){
+        prixCell=`<input class="inp" type="number" min="0" step="0.01" placeholder="0.00" style="width:95px;font-weight:600" value="${p.prix||''}" onchange="updatePricing('${driver}','${r.d}','prix',this.value)"> €`;
+      }else{
+        prixCell=`<div class="prix-wrap">
+          <div class="pu-line"><input class="inp" type="number" min="0" step="0.01" style="width:75px" value="${p.pu!==''&&p.pu!=null?p.pu:''}" placeholder="PU" onchange="updatePricing('${driver}','${r.d}','pu',this.value)"> <span class="pu-unit">${puLabel}</span></div>
+          <div class="prix-val" id="prix-${did}">${prix>0?prix.toFixed(2)+' €':'—'}</div>
+        </div>`;
+      }
+    }
+
+    const tr=document.createElement('tr');
+    tr.className=rowCls;
+    tr.innerHTML=`<td style="white-space:nowrap">${r.d}<button class="del-row-btn" title="Effacer cette journée" onclick="clearDay('${driver}','${r.d}')">✕</button></td><td>${badge}</td><td>${toursCellHtml}</td><td>${desCell}</td><td>${destCell}</td><td>${prixCell}</td><td>${noteCellHtml}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const totalTr=document.createElement('tr');
+  totalTr.className='total-row';
+  totalTr.innerHTML=`
+    <td colspan="2">Total mois (${getWorkingDays(currentMonth,currentYear).length} jours ouvrables)</td>
+    <td><strong>${totTours} tours · ${totTonnage.toFixed(1)} t</strong></td>
+    <td></td><td></td>
+    <td><strong id="prixtot-${driver.replace(/[^a-zA-Z0-9]/g,'_')}">${totPrix.toFixed(2)} € HT</strong></td><td></td>`;
+  tbody.appendChild(totalTr);
+}
+
+// ══════════════════════════════════════════════════════════
+// ACTIONS TOURS
+// ══════════════════════════════════════════════════════════
+function addTour(d,date){
+  if(!toursData[d]) toursData[d]={};
+  if(!toursData[d][date]) toursData[d][date]=[];
+  toursData[d][date].push({t:''}); renderRows(d);
+}
+function delTour(d,date,idx){
+  if((toursData[d]?.[date]?.length||0)>1) toursData[d][date].splice(idx,1);
+  else toursData[d][date]=[{t:''}];
+  renderRows(d);
+}
+function updateTour(d,date,idx,val){
+  if(!toursData[d]) toursData[d]={};
+  if(!toursData[d][date]) toursData[d][date]=[{t:''}];
+  toursData[d][date][idx]={t:val};
+  // update total row only
+  const tbody=document.getElementById('tbody-'+d);
+  if(!tbody) return;
+  let tot=0,nt=0;
+  Object.values(toursData[d]).forEach(arr=>{tot+=arr.reduce((s,t)=>s+(parseFloat(t.t)||0),0);nt+=arr.length;});
+  const lr=tbody.lastElementChild;
+  if(lr?.classList.contains('total-row')) lr.cells[2].innerHTML=`<strong>${nt} tours · ${tot.toFixed(1)} t</strong>`;
+  refreshPrix(d,date);
+}
+function priceId(d,date){ return (d+'_'+date).replace(/[^a-zA-Z0-9]/g,'_'); }
+
+function getPricing(d,date){
+  if(!pricingData[d]) pricingData[d]={};
+  if(!pricingData[d][date]) pricingData[d][date]={des:'',dest:'',pu:'',prix:''};
+  return pricingData[d][date];
+}
+
+function dayTonnage(d,date){
+  return (toursData[d]?.[date]||[]).reduce((s,t)=>s+(parseFloat(t.t)||0),0);
+}
+function dayTours(d,date){
+  return (toursData[d]?.[date]||[]).filter(t=>t.t!=='' && t.t!=null).length || (toursData[d]?.[date]||[]).length;
+}
+
+// Calcule le prix du jour selon la règle du client
+function computePrix(d,date,client){
+  const p=getPricing(d,date);
+  const pu=parseFloat(p.pu);
+  let prix=0;
+  if(client==='GSM' || client==='CBM'){
+    prix=(isNaN(pu)?0:pu)*dayTonnage(d,date);                 // €/t × tonnage du jour
+  }else if(client==='HESUS'){
+    prix=(isNaN(pu)?0:pu)*dayTours(d,date);                   // €/tour × nb de tours
+  }else if(client==='ECT' || client==='ECT VAUJOURS'){
+    if(p.pu===''||p.pu==null){ p.pu=ECT_FORFAIT; }            // forfait 670,00 € HT/jour
+    prix=parseFloat(p.pu)||0;
+  }else{
+    prix=parseFloat(p.prix)||0;                               // saisie manuelle
+  }
+  p.prix=prix?prix.toFixed(2):'';
+  return prix;
+}
+
+function updatePricing(d,date,field,val){
+  const p=getPricing(d,date);
+  p[field]=val;
+  const row=(planning[d]||[]).find(r=>r.d===date);
+  const client=row?row.c:null;
+  // Auto-remplissage du PU depuis les grilles
+  if(field==='des' && client==='GSM' && GSM_PRODUITS[val]!=null) p.pu=GSM_PRODUITS[val];
+  if(field==='dest' && client==='CBM' && CBM_DESTINATIONS[val]!=null) p.pu=CBM_DESTINATIONS[val];
+  refreshPrix(d,date);
+  saveData(true);
+}
+
+// Met à jour l'affichage du prix du jour + total mois sans tout re-rendre
+function refreshPrix(d,date){
+  const row=(planning[d]||[]).find(r=>r.d===date);
+  if(!row) return;
+  const prix=computePrix(d,date,row.c);
+  const el=document.getElementById('prix-'+priceId(d,date));
+  if(el) el.textContent=prix>0?prix.toFixed(2)+' €':'—';
+  // si PU auto-rempli, resynchroniser le champ PU
+  const wrap=el?el.parentElement:null;
+  if(wrap){ const inp=wrap.querySelector('input'); const p=getPricing(d,date); if(inp && p.pu!=='' && p.pu!=null) inp.value=p.pu; }
+  refreshPrixTotal(d);
+}
+function refreshPrixTotal(d){
+  let tot=0;
+  (planning[d]||[]).forEach(r=>{
+    if(r.c && !['ABS','DISPO','FERIE'].includes(r.c)) tot+=computePrix(d,r.d,r.c);
+  });
+  const el=document.getElementById('prixtot-'+d.replace(/[^a-zA-Z0-9]/g,'_'));
+  if(el) el.textContent=tot.toFixed(2)+' € HT';
+}
+
+function updateNote(d,date,val){
+  if(!notesData[d]) notesData[d]={};
+  notesData[d][date]=val;
+}
+
+// ══════════════════════════════════════════════════════════
+// TOAST & PRINT
+// ══════════════════════════════════════════════════════════
+function showToast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),3500);
+}
+// ══════════════════════════════════════════════════════════
+// SUPPRESSIONS & RÉACTUALISATION
+// ══════════════════════════════════════════════════════════
+function updatePrime(driver,val){
+  if(val) primesData[driver]=val;
+  else delete primesData[driver];
+  rebuildSection(driver);
+  saveData(true);
+  showToast(val==='OK'?('✅ Prime propreté accordée à '+driver):(val==='NON'?('❌ Pas de prime pour '+driver):('Prime de '+driver+' remise à zéro')));
+}
+
+function rebuildSection(driver){
+  const old=document.getElementById('section-'+driver);
+  if(!old) return;
+  const disp=old.style.display;
+  const anchor=old.nextSibling, parent=old.parentNode;
+  old.remove();
+  buildSection(driver);
+  const fresh=document.getElementById('section-'+driver);
+  parent.insertBefore(fresh,anchor);
+  fresh.style.display=disp;
+}
+
+function clearDay(driver,date){
+  const row=(planning[driver]||[]).find(r=>r.d===date);
+  if(!row) return;
+  row.c=null;
+  if(toursData[driver]) delete toursData[driver][date];
+  if(notesData[driver]) delete notesData[driver][date];
+  if(pricingData[driver]) delete pricingData[driver][date];
+  rebuildSection(driver);
+  saveData(true);
+  showToast('✕ Journée du '+date+' effacée pour '+driver);
+}
+
+function delDriver(driver){
+  confirmAction('Supprimer le chauffeur « '+driver+' » ?',
+    'Sa fiche complète (affectations, tours, tonnages, notes) du mois affiché sera supprimée. Cette action est irréversible.',
+    ()=>{
+      delete planning[driver];
+      delete toursData[driver];
+      delete notesData[driver];
+      delete primesData[driver];
+      delete pricingData[driver];
+      delete driverPalettes[driver];
+      saveData(true);
+      renderAll();
+      updatePageTitle();
+      showToast('🗑 Chauffeur '+driver+' supprimé');
+    });
+}
+
+function reactualiser(){
+  confirmAction('Réactualiser le planning ?',
+    'Toutes les affectations, tours, tonnages et notes de '+MONTH_NAMES[parseInt(currentMonth)]+' '+currentYear+' seront effacés (les chauffeurs sont conservés). Tu pourras ensuite recharger une photo à jour.',
+    ()=>{
+      planning=buildEmptyPlanning(currentMonth,currentYear);
+      toursData={}; notesData={}; primesData={}; pricingData={};
+      initToursNotes();
+      saveData(true);
+      renderAll();
+      updatePageTitle();
+      showToast('🔄 Planning vidé — charge ta nouvelle photo');
+      openModal();
+    });
+}
+
+function confirmAction(title,text,onOk){
+  let ov=document.getElementById('confirmActionOverlay');
+  if(ov) ov.remove();
+  ov=document.createElement('div');
+  ov.id='confirmActionOverlay';
+  ov.className='modal-overlay open';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  const box=document.createElement('div');
+  box.className='confirm-modal';
+  const h=document.createElement('h2'); h.textContent=title;
+  const p=document.createElement('p'); p.textContent=text;
+  const wrap=document.createElement('div');
+  wrap.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:14px';
+  const bC=document.createElement('button'); bC.className='btn-modal'; bC.textContent='Annuler'; bC.onclick=()=>ov.remove();
+  const bOk=document.createElement('button'); bOk.className='btn-modal btn-modal-ok'; bOk.textContent='Confirmer'; bOk.onclick=()=>{ ov.remove(); onOk(); };
+  wrap.appendChild(bC); wrap.appendChild(bOk);
+  box.appendChild(h); box.appendChild(p); box.appendChild(wrap);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
+function openPrintChoice(){
+  const drivers=Object.keys(planning);
+  if(drivers.length===0){ showToast('Aucune fiche à imprimer'); return; }
+  let ov=document.getElementById('printChoiceOverlay');
+  if(ov) ov.remove();
+  ov=document.createElement('div');
+  ov.id='printChoiceOverlay';
+  ov.className='modal-overlay open';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  const box=document.createElement('div');
+  box.className='confirm-modal';
+  box.innerHTML='<h2>🖨️ Quelle fiche imprimer ?</h2>';
+  const wrap=document.createElement('div');
+  wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:14px 0';
+  const btnAll=document.createElement('button');
+  btnAll.className='btn-modal btn-modal-ok';
+  btnAll.textContent='Toutes les fiches';
+  btnAll.onclick=()=>{ ov.remove(); printSheets(null); };
+  wrap.appendChild(btnAll);
+  drivers.forEach(d=>{
+    const b=document.createElement('button');
+    b.className='btn-modal';
+    b.textContent=d;
+    b.onclick=()=>{ ov.remove(); printSheets(d); };
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
+  const cancel=document.createElement('button');
+  cancel.className='btn-modal';
+  cancel.textContent='Annuler';
+  cancel.style.marginTop='4px';
+  cancel.onclick=()=>ov.remove();
+  box.appendChild(cancel);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
+function printSheets(driver){
+  saveData(true);
+  document.querySelectorAll('.section').forEach(s=>{
+    s.style.display='block';
+    if(driver && s.id!=='section-'+driver) s.classList.add('no-print');
+    else s.classList.remove('no-print');
+  });
+  window.print();
+  setTimeout(()=>{
+    document.querySelectorAll('.section').forEach(s=>{
+      s.classList.remove('no-print');
+      s.style.display='none';
+    });
+    const a=document.querySelector('.driver-btn.active');
+    if(a && a.textContent!=='Tous'){
+      const sec=document.getElementById('section-'+a.textContent);
+      if(sec) sec.style.display='block';
+    }else{
+      document.querySelectorAll('.section').forEach(s=>s.style.display='block');
+    }
+  },1000);
+}
+
+function printAll(){ printSheets(null); }
+
+// ══════════════════════════════════════════════════════════
+// MODAL PHOTO
+// ══════════════════════════════════════════════════════════
+function openModal(){ document.getElementById('modal').classList.add('open'); }
+function closeModal(){
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('previewImg').style.display='none';
+  document.getElementById('dropText').style.display='';
+  document.getElementById('analysisResult').style.display='none';
+  document.getElementById('analysisResult').className='analysis-result';
+  document.getElementById('newItemsBox').style.display='none';
+  document.getElementById('spinner').style.display='none';
+  document.getElementById('btnApply').disabled=true;
+  document.getElementById('fileInput').value='';
+  pendingAnalysis=null;
+}
+
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('over');
+  const f=e.dataTransfer.files[0];
+  if(f&&f.type.startsWith('image/')) handleFile(f);
+});
+
+function handleFile(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=document.getElementById('previewImg');
+    img.src=e.target.result; img.style.display='block';
+    document.getElementById('dropText').style.display='none';
+    analyzeImage(e.target.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+function changeApiKey(){
+  const cur=localStorage.getItem('anthropic_api_key');
+  const key=prompt("Clé API Anthropic (sk-ant-...) :\n"+(cur?"Une clé est déjà enregistrée. Laisse vide et valide pour la supprimer.":"Aucune clé enregistrée."), cur||"");
+  if(key===null) return;
+  if(key.trim()===''){ localStorage.removeItem('anthropic_api_key'); showToast('🔑 Clé API supprimée'); }
+  else{ localStorage.setItem('anthropic_api_key',key.trim()); showToast('🔑 Clé API enregistrée'); }
+}
+
+function getApiKey(){
+  let key=localStorage.getItem('anthropic_api_key');
+  if(!key){
+    key=prompt("Première utilisation : colle ta clé API Anthropic (sk-ant-...).\nElle sera enregistrée uniquement dans CE navigateur (localStorage), jamais sur GitHub.");
+    if(key){ key=key.trim(); localStorage.setItem('anthropic_api_key',key); }
+  }
+  return key;
+}
+
+async function analyzeImage(dataUrl){
+  document.getElementById('spinner').style.display='block';
+  document.getElementById('analysisResult').style.display='none';
+  document.getElementById('newItemsBox').style.display='none';
+  document.getElementById('btnApply').disabled=true;
+  try{
+    const base64=dataUrl.split(',')[1];
+    const mtype=dataUrl.split(';')[0].split(':')[1];
+    const knownClients=Object.keys(clients).join(', ');
+    const knownDrivers=Object.keys(driverPalettes).join(', ');
+    const apiKey=getApiKey();
+    if(!apiKey){ throw new Error("Analyse annulée : clé API requise."); }
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body:JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:1200,
+        messages:[{role:'user',content:[
+          {type:'image',source:{type:'base64',media_type:mtype,data:base64}},
+          {type:'text',text:`Analyse ce tableau blanc de planning de transport et retourne UNIQUEMENT un JSON valide (sans markdown, sans backticks).
+
+Clients connus: ${knownClients}
+Chauffeurs connus: ${knownDrivers}
+
+Format exact:
+{"semaine":"DD/MM au DD/MM","mois":"MM","annee":"YYYY","chauffeurs":{"NomChauffeur":{"DD/MM":"NOM_CLIENT_OU_STATUT"}}}
+
+Statuts possibles: ABS (absent), DISPO (disponible), FERIE (jour férié), null (pas de mission).
+Pour les clients: utilise le nom exact tel qu'écrit sur le tableau. Si un client ou chauffeur n'est pas dans la liste connue, ajoute-le quand même tel quel.
+Dates au format DD/MM.`}
+        ]}]
+      })
+    });
+    const data=await resp.json();
+    if(!resp.ok){
+      if(resp.status===401){
+        localStorage.removeItem('anthropic_api_key');
+        throw new Error("Clé API invalide ou expirée. Relance l'analyse pour en saisir une nouvelle.");
+      }
+      throw new Error(data.error?.message || data.error || ('Erreur API HTTP '+resp.status));
+    }
+    const text=data.content.map(i=>i.text||'').join('');
+    let parsed;
+    try{ parsed=JSON.parse(text); }
+    catch(e){ parsed=JSON.parse(text.replace(/```json?|```/g,'').trim()); }
+
+    pendingAnalysis=parsed;
+
+    // Détecter nouveaux clients/chauffeurs
+    const newClients=[], newDrivers=[];
+    Object.entries(parsed.chauffeurs||{}).forEach(([name,days])=>{
+      if(!Object.keys(driverPalettes).find(k=>normalize(k)===normalize(name))) newDrivers.push(name);
+      Object.values(days).forEach(c=>{
+        if(c && !['ABS','DISPO','FERIE'].includes(c) && !clients[c.toUpperCase()] && !newClients.includes(c)) newClients.push(c);
+      });
+    });
+
+    const nb=Object.values(parsed.chauffeurs||{}).reduce((s,v)=>s+Object.keys(v).length,0);
+    const sem=parsed.semaine||'?';
+    const moisPhoto=parsed.mois, anneePhoto=parsed.annee;
+    let diffMonth='';
+    if(moisPhoto && anneePhoto && (moisPhoto!==currentMonth || anneePhoto!==currentYear)){
+      diffMonth=`<br>⚠️ La photo semble être du mois <strong>${MONTH_NAMES[parseInt(moisPhoto)]} ${anneePhoto}</strong> (mois actuel : ${MONTH_NAMES[parseInt(currentMonth)]} ${currentYear}).`;
+    }
+
+    const ar=document.getElementById('analysisResult');
+    ar.className='analysis-result analysis-ok';
+    ar.innerHTML=`✅ Semaine : <strong>${sem}</strong> — ${nb} affectation(s) pour ${Object.keys(parsed.chauffeurs||{}).length} chauffeur(s).${diffMonth}`;
+    ar.style.display='block';
+
+    if(newClients.length||newDrivers.length){
+      const box=document.getElementById('newItemsBox');
+      box.style.display='block';
+      box.innerHTML=`<strong>🆕 Nouveaux éléments détectés (seront ajoutés) :</strong>`
+        +(newDrivers.length?`<div>Chauffeurs : ${newDrivers.join(', ')}</div>`:'')
+        +(newClients.length?`<div>Clients : ${newClients.join(', ')}</div>`:'');
+    }
+    document.getElementById('btnApply').disabled=false;
+  }catch(e){
+    const ar=document.getElementById('analysisResult');
+    ar.className='analysis-result analysis-err';
+    ar.textContent='❌ Erreur d\'analyse : '+e.message;
+    ar.style.display='block';
+  }
+  document.getElementById('spinner').style.display='none';
+}
+
+function normalize(s){ return s.toLowerCase().replace(/[éèêë]/g,'e').replace(/[àâä]/g,'a').replace(/[îï]/g,'i').replace(/[ôö]/g,'o').replace(/[ùûü]/g,'u').replace(/[çc]/g,'c').trim(); }
+
+function findDriver(name){
+  return Object.keys(driverPalettes).find(k=>normalize(k)===normalize(name)||normalize(k).startsWith(normalize(name).slice(0,4))||normalize(name).startsWith(normalize(k).slice(0,4)));
+}
+
+function applyAnalysis(){
+  if(!pendingAnalysis?.chauffeurs) return;
+  let updated=0, addedDrivers=0, addedClients=0;
+
+  // Vérifier changement de mois
+  const moisPhoto=pendingAnalysis.mois, anneePhoto=pendingAnalysis.annee;
+  if(moisPhoto && anneePhoto && (moisPhoto!==currentMonth||anneePhoto!==currentYear)){
+    if(!confirm(`La photo semble être du mois ${MONTH_NAMES[parseInt(moisPhoto)]} ${anneePhoto}.\nVoulez-vous basculer sur ce mois (les données actuelles seront sauvegardées) ?`)){
+      // appliquer quand même sur le mois actuel
+    } else {
+      saveData(true);
+      currentMonth=moisPhoto; currentYear=anneePhoto;
+      document.getElementById('selMois').value=currentMonth;
+      document.getElementById('selAnnee').value=currentYear;
+      toursData={}; notesData={}; primesData={}; pricingData={};
+      const loaded=loadMonthDataFull(currentMonth,currentYear);
+      if(!loaded) planning=buildEmptyPlanning(currentMonth,currentYear);
+      initToursNotes();
+      updatePageTitle();
+    }
+  }
+
+  Object.entries(pendingAnalysis.chauffeurs).forEach(([name,days])=>{
+    // Résoudre ou créer le chauffeur
+    let driverKey=findDriver(name);
+    if(!driverKey){
+      driverKey=name;
+      ensureDriver(name);
+      addedDrivers++;
+    }
+
+    Object.entries(days).forEach(([date,client])=>{
+      // Normaliser client
+      let clientKey=client;
+      if(clientKey && !['ABS','DISPO','FERIE'].includes(clientKey)){
+        // chercher client existant insensible casse
+        const existKey=Object.keys(clients).find(k=>normalize(k)===normalize(clientKey));
+        if(existKey) clientKey=existKey;
+        else{ ensureClient(clientKey); addedClients++; }
+      }
+
+      // Trouver ou créer la ligne dans planning
+      if(!planning[driverKey]) planning[driverKey]=[];
+      let row=planning[driverKey].find(r=>r.d===date);
+      if(!row){
+        row={d:date,c:clientKey};
+        planning[driverKey].push(row);
+        planning[driverKey].sort((a,b)=>a.d.localeCompare(b.d));
+      } else {
+        row.c=clientKey;
+      }
+      updated++;
+
+      if(clientKey && !['ABS','DISPO','FERIE'].includes(clientKey)){
+        if(!toursData[driverKey]) toursData[driverKey]={};
+        if(!toursData[driverKey][date]) toursData[driverKey][date]=[{t:''}];
+      }
+      if(!notesData[driverKey]) notesData[driverKey]={};
+    });
+  });
+
+  closeModal();
+  renderAll();
+  updatePageTitle();
+  let msg=`✅ ${updated} affectation(s) mises à jour`;
+  if(addedDrivers) msg+=` · ${addedDrivers} nouveau(x) chauffeur(s)`;
+  if(addedClients) msg+=` · ${addedClients} nouveau(x) client(s)`;
+  showToast(msg);
+}
+
+// ══════════════════════════════════════════════════════════
+// INIT SÉLECTEUR ANNÉES
+// ══════════════════════════════════════════════════════════
+function initSelAnnee(){
+  const sel=document.getElementById('selAnnee');
+  const y=new Date().getFullYear();
+  for(let i=y-1;i<=y+2;i++){
+    const o=document.createElement('option');
+    o.value=String(i); o.textContent=String(i);
+    if(String(i)===currentYear) o.selected=true;
+    sel.appendChild(o);
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// DÉMARRAGE
+// ══════════════════════════════════════════════════════════
+initSelAnnee();
+const loaded=loadMonthDataFull(currentMonth,currentYear);
+if(loaded){
+  initToursNotes();
+  showToast('📂 Données de Mai 2026 rechargées');
+} else {
+  planning=getInitialPlanning();
+  initToursNotes();
+}
+renderAll();
+updatePageTitle();
+</script>
+</body>
+</html>
